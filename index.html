@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hindi Akshar Lab - Word Builder</title>
+    <style>
+        :root {
+            --vyanjan-color: #3498db;
+            --matra-color: #f1c40f;
+            --success-color: #2ecc71;
+            --bg-color: #f8f9fa;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: var(--bg-color); 
+            margin: 0; 
+            padding: 20px; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 { color: #2c3e50; margin-bottom: 10px; }
+
+        .game-container {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            max-width: 800px;
+            width: 100%;
+            text-align: center;
+        }
+
+        /* Image and Instruction */
+        #target-image { 
+            width: 160px; 
+            height: 160px; 
+            object-fit: contain;
+            margin: 10px auto;
+            display: block;
+        }
+
+        .instruction { color: #7f8c8d; font-size: 1.1em; margin-bottom: 20px; }
+
+        /* The Word Tray */
+        .word-tray { 
+            display: flex; 
+            gap: 12px; 
+            justify-content: center; 
+            margin: 30px 0;
+            min-height: 85px;
+        }
+
+        .drop-zone { 
+            width: 70px; 
+            height: 70px; 
+            border: 3px dashed #bdc3c7; 
+            border-radius: 12px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 2.2em; 
+            background: #fff; 
+            transition: all 0.3s ease;
+        }
+
+        .drop-zone.correct { 
+            border: 3px solid var(--success-color); 
+            background-color: #e8f8f5;
+            transform: scale(1.05);
+        }
+
+        /* Mixers Layout */
+        .mixers-wrapper {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 30px;
+            border-top: 2px solid #eee;
+            padding-top: 20px;
+        }
+
+        .mixer {
+            background: #fdfdfd;
+            border: 2px solid #eee;
+            border-radius: 15px;
+            padding: 15px;
+        }
+
+        .mixer h3 { font-size: 1rem; color: #95a5a6; margin-bottom: 15px; text-transform: uppercase; }
+
+        .tile-container { 
+            display: flex; 
+            flex-wrap: wrap; 
+            gap: 10px; 
+            justify-content: center; 
+            min-height: 60px; 
+        }
+
+        /* Tiles */
+        .tile { 
+            width: 55px; 
+            height: 55px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            cursor: grab; 
+            font-size: 1.8em; 
+            font-weight: bold; 
+            border-radius: 10px; 
+            box-shadow: 0 4px 0 rgba(0,0,0,0.1); 
+            transition: transform 0.1s, opacity 0.3s;
+            user-select: none;
+        }
+
+        .tile:active { transform: translateY(2px); box-shadow: none; }
+        .vyanjan { background-color: var(--vyanjan-color); color: white; }
+        .matra { background-color: var(--matra-color); color: #2c3e50; }
+        .tile.hidden { opacity: 0; pointer-events: none; }
+
+        /* Success Message */
+        #result-area { height: 100px; margin-top: 10px; }
+        #final-word { 
+            font-size: 4em; 
+            color: var(--success-color); 
+            font-weight: bold; 
+            display: none; 
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .next-btn {
+            background: var(--success-color);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.2em;
+            border-radius: 50px;
+            cursor: pointer;
+            display: none;
+            margin: 10px auto;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Hindi Akshar Lab</h1>
+
+    <div class="game-container">
+        <img id="target-image" src="" alt="Loading...">
+        <p class="instruction">Drag letters and matras to the correct boxes!</p>
+
+        <div class="word-tray" id="tray"></div>
+
+        <div id="result-area">
+            <div id="final-word"></div>
+            <button class="next-btn" id="next-btn" onclick="loadNextWord()">Next Word →</button>
+        </div>
+
+        <div class="mixers-wrapper">
+            <div class="mixer">
+                <h3>Vyanjan Mixer</h3>
+                <div class="tile-container" id="vyanjan-mixer"></div>
+            </div>
+            <div class="mixer">
+                <h3>Matra Mixer</h3>
+                <div class="tile-container" id="matra-mixer"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game Data Bank
+        const words = [
+            { 
+                word: "केला", 
+                parts: ["क", "े", "ल", "ा"], 
+                img: "https://img.icons8.com/color/160/banana.png",
+                extras: { v: ["न", "म", "प"], m: ["ि", "ो"] }
+            },
+            { 
+                word: "मछली", 
+                parts: ["म", "छ", "ल", "ी"], 
+                img: "https://img.icons8.com/color/160/fish.png",
+                extras: { v: ["क", "र", "ब"], m: ["ु", "ा"] }
+            },
+            { 
+                word: "किताब", 
+                parts: ["क", "ि", "त", "ा", "ब"], 
+                img: "https://img.icons8.com/color/160/book.png",
+                extras: { v: ["ल", "स", "न"], m: ["े", "ू"] }
+            }
+        ];
+
+        const matraList = ["ा", "ि", "ी", "ु", "ू", "े", "ै", "ो", "ौ", "ं", "ः", "ृ"];
+        let currentWordIndex = 0;
+        let correctDrops = 0;
+
+        function initGame() {
+            const current = words[currentWordIndex];
+            const tray = document.getElementById('tray');
+            const vMixer = document.getElementById('vyanjan-mixer');
+            const mMixer = document.getElementById('matra-mixer');
+            const img = document.getElementById('target-image');
+
+            // Reset UI
+            tray.innerHTML = '';
+            vMixer.innerHTML = '';
+            mMixer.innerHTML = '';
+            img.src = current.img;
+            document.getElementById('final-word').style.display = 'none';
+            document.getElementById('next-btn').style.display = 'none';
+            correctDrops = 0;
+
+            // 1. Setup Tray
+            current.parts.forEach((char, index) => {
+                const zone = document.createElement('div');
+                zone.className = 'drop-zone';
+                zone.dataset.answer = char;
+                zone.addEventListener('dragover', e => e.preventDefault());
+                zone.addEventListener('drop', handleDrop);
+                tray.appendChild(zone);
+            });
+
+            // 2. Generate Smart Pools (Required + Extras)
+            const reqVyanjan = current.parts.filter(p => !matraList.includes(p));
+            const reqMatra = current.parts.filter(p => matraList.includes(p));
+
+            const fullVyanjan = [...new Set([...reqVyanjan, ...current.extras.v])].sort(() => Math.random() - 0.5);
+            const fullMatra = [...new Set([...reqMatra, ...current.extras.m])].sort(() => Math.random() - 0.5);
+
+            // 3. Populate Mixers
+            fullVyanjan.forEach(char => createTile(char, 'vyanjan', vMixer));
+            fullMatra.forEach(char => createTile(char, 'matra', mMixer));
+        }
+
+        function createTile(char, type, parent) {
+            const tile = document.createElement('div');
+            tile.className = `tile ${type}`;
+            tile.textContent = char;
+            tile.draggable = true;
+            tile.addEventListener('dragstart', e => {
+                e.dataTransfer.setData('text', char);
+                // We also pass the element ID to hide it on success
+                tile.id = "dragging-" + Math.random(); 
+                e.dataTransfer.setData('elementId', tile.id);
+            });
+            parent.appendChild(tile);
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            const draggedChar = e.dataTransfer.getData('text');
+            const target = e.target;
+
+            // Check if correct and box isn't already filled
+            if (target.dataset.answer === draggedChar && !target.classList.contains('correct')) {
+                target.textContent = draggedChar;
+                target.classList.add('correct');
+                correctDrops++;
+                checkWin();
+            } else {
+                // Wrong drop feedback
+                target.style.borderColor = "#e74c3c";
+                setTimeout(() => target.style.borderColor = "", 400);
+            }
+        }
+
+        function checkWin() {
+            const current = words[currentWordIndex];
+            if (correctDrops === current.parts.length) {
+                const finalDisplay = document.getElementById('final-word');
+                finalDisplay.textContent = current.word;
+                finalDisplay.style.display = 'block';
+                document.getElementById('next-btn').style.display = 'block';
+            }
+        }
+
+        function loadNextWord() {
+            currentWordIndex = (currentWordIndex + 1) % words.length;
+            initGame();
+        }
+
+        // Start the game
+        initGame();
+    </script>
+</body>
+</html>
